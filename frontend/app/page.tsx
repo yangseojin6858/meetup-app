@@ -82,6 +82,15 @@ export default function Home() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const categories = ["전체", "운동", "스터디", "취미"];
   const [search, setSearch] = useState("");
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [showFavorites, setShowFavorites] = useState(false);
+
+  function toggleFavorite(meetingId: string) {
+    setFavoriteIds((ids) =>
+      ids.includes(meetingId) ? ids.filter((id) => id !== meetingId) : [...ids, meetingId],
+    );
+  }
+
   const relatedTerms: Record<string, string[]> = {
     운동: ["헬스", "프로틴", "근력", "웨이트", "피트니스", "gym"],
     스터디: ["공부", "개발", "코딩", "프로그래밍", "웹", "java", "python", "c++", "ai"],
@@ -90,8 +99,9 @@ export default function Home() {
   const query = search.trim().toLocaleLowerCase();
   const visibleMeetings = meetings.filter((meeting) => {
     const matchesCategory = category === "전체" || meeting.category === category;
+    const matchesFavorites = !showFavorites || favoriteIds.includes(meeting.id);
     const searchable = [meeting.title, meeting.category, meeting.description, meeting.supplies, meeting.place, ...(relatedTerms[meeting.category] ?? [])];
-    return matchesCategory && (!query || searchable.some((term) => term.toLocaleLowerCase().includes(query)));
+    return matchesCategory && matchesFavorites && (!query || searchable.some((term) => term.toLocaleLowerCase().includes(query)));
   });
   const selected = meetings.find((meeting) => meeting.id === selectedId);
 
@@ -108,8 +118,50 @@ export default function Home() {
             <div className="category-filters" role="group" aria-label="모임 분류">{categories.map((item) => <button key={item} type="button" aria-pressed={category === item} onClick={() => { setCategory(item); setSelectedId(null); }}>{item}</button>)}</div>
             <input className="meeting-search" type="search" aria-label="모임 검색" placeholder="모임 또는 관심사 검색" value={search} onChange={(event) => { setSearch(event.target.value); setSelectedId(null); }} />
           </div>
-          {visibleMeetings.length === 0 && <p className="search-empty" role="status">검색 결과가 없습니다. 다른 검색어나 분류를 선택해 보세요.</p>}
-          <div className="cards">{visibleMeetings.map((meeting, index) => <article className="card" key={meeting.id}><div className={`card-art ${meeting.tone}${selectedId === meeting.id ? " is-moving" : ""}`} aria-hidden="true"><span className="card-number">0{index + 1} / MEETUP</span>{meeting.icon}<span className="art-caption">A LITTLE<br />BETTER TOGETHER</span></div><div className="card-body"><span className={`category ${meeting.tone}`}>{meeting.category}</span><h3>{meeting.title}</h3><p className="card-description">{meeting.description}</p><div className="card-info"><p><span>일시</span>{meeting.time}</p><p><span>장소</span>{meeting.place}</p></div><button className="detail-button" type="button" onClick={() => setSelectedId(meeting.id)} aria-label={`${meeting.title} 상세 보기`}>상세 보기 <span>↗</span></button></div></article>)}</div>
+          {visibleMeetings.length === 0 && (
+            <p className="search-empty" role="status">
+              {showFavorites && favoriteIds.length === 0
+                ? "찜한 모임이 없습니다."
+                : "검색 결과가 없습니다. 다른 검색어나 분류를 선택해 보세요."}
+            </p>
+          )}
+          <div className="cards">
+            {visibleMeetings.map((meeting, index) => {
+              const isFavorite = favoriteIds.includes(meeting.id);
+
+              return (
+                <article className="card" key={meeting.id}>
+                  <div className={`card-art ${meeting.tone}${selectedId === meeting.id ? " is-moving" : ""}`} aria-hidden="true">
+                    <span className="card-number">0{index + 1} / MEETUP</span>
+                    {meeting.icon}
+                    <span className="art-caption">A LITTLE<br />BETTER TOGETHER</span>
+                  </div>
+                  <div className="card-body">
+                    <span className={`category ${meeting.tone}`}>{meeting.category}</span>
+                    <h3>{meeting.title}</h3>
+                    <p className="card-description">{meeting.description}</p>
+                    <div className="card-info">
+                      <p><span>일시</span>{meeting.time}</p>
+                      <p><span>장소</span>{meeting.place}</p>
+                    </div>
+                    <div className="card-actions">
+                      <button className="detail-button" type="button" onClick={() => setSelectedId(meeting.id)} aria-label={`${meeting.title} 상세 보기`}>
+                        상세 보기 <span>↗</span>
+                      </button>
+                      <button className="favorite-button" type="button" onClick={() => toggleFavorite(meeting.id)} aria-label={`${meeting.title} 관심`} aria-pressed={isFavorite}>
+                        <span aria-hidden="true">{isFavorite ? "♥" : "♡"}</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          <div className="favorites-controls">
+            <button className="favorites-filter" type="button" aria-pressed={showFavorites} onClick={() => setShowFavorites((active) => !active)}>
+              찜한 목록
+            </button>
+          </div>
         </section>
         {selected && <section className={`detail-section ${selected.tone}`} aria-labelledby="detail-title" aria-live="polite"><div><p className="section-kicker">MEETUP DETAILS <span>✳</span></p><span className={`category ${selected.tone}`}>{selected.category}</span><h2 id="detail-title">{selected.title}</h2><p>{selected.description}</p><dl><div><dt>일시</dt><dd>{selected.time}</dd></div><div><dt>장소</dt><dd>{selected.place}</dd></div><div><dt>준비물</dt><dd>{selected.supplies}</dd></div></dl></div><div className={`detail-art ${selected.tone}`} aria-hidden="true">{selected.icon}</div><button className="close-button" type="button" onClick={() => setSelectedId(null)}>상세 닫기 ×</button></section>}
       </main>
